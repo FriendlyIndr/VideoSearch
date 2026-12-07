@@ -45,3 +45,12 @@ How am I going to migrate the embeddings from the Pickle file (video_embeddigns.
 
 - Backend: FastAPI
 - Frontend: HTML, CSS, JavaScript
+
+## How to use?
+
+- Clone the repository into a folder of your choice by running the following command in your terminal ('git clone https://github.com/FriendlyIndr/VideoSearch.git').
+- Allow your system to run scripts: 'Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser'
+- Create a virtual environment for the project ('python -m venv .venv')
+- Activate the created virtual environment (Windows (PowerShell): '.venv\Scripts\activate.ps1' (Command Prompt): venv\Scripts\activate.bat', macOS/Linux: 'source .venv/bin/activate')
+- Install required Python packages ('pip install -r requirements.txt')
+- Run the main script ('python main.py')
