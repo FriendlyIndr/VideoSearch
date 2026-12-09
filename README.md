@@ -52,5 +52,6 @@ How am I going to migrate the embeddings from the Pickle file (video_embeddigns.
 - Allow your system to run scripts: 'Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser'
 - Create a virtual environment for the project ('python -m venv .venv')
 - Activate the created virtual environment (Windows (PowerShell): '.venv\Scripts\activate.ps1' (Command Prompt): venv\Scripts\activate.bat', macOS/Linux: 'source .venv/bin/activate')
+- Install CPU-only PyTorch ('pip install -r requirements-cpu.txt') (If you don't want the GPU libraries installed)
 - Install required Python packages ('pip install -r requirements.txt')
 - Run the main script ('python main.py')
