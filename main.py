@@ -13,9 +13,15 @@ from urllib.parse import urlparse, parse_qs
 import uuid
 from groq import Groq
 
-client = Groq()
+GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+
+client = Groq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
 
 def generate_answer(query: str, retrieved_results: list):
+
+    if not client:
+        return None
+
     context_parts = []
 
     for r in retrieved_results:
@@ -94,8 +100,33 @@ app.add_middleware(
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-with open("data/video_embeddings.pkl", "rb") as f:
-    videos = pickle.load(f)
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "data"
+
+
+
+VIDEOS_JSON = DATA_DIR / "videos.json"
+EMBEDDINGS_PKL = DATA_DIR / "video_embeddings.pkl"
+
+def initialize_data():
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+    if not VIDEOS_JSON.exists():
+        VIDEOS_JSON.write_text("[]", encoding="utf-8")
+
+    if not EMBEDDINGS_PKL.exists() or EMBEDDINGS_PKL.stat().st_size == 0:
+        with open(EMBEDDINGS_PKL, "wb") as f:
+            pickle.dump([], f)
+
+def load_videos():
+    initialize_data()
+    
+    with open(EMBEDDINGS_PKL, "rb") as f:
+        return pickle.load(f)
+
+videos = load_videos()
 
 def cosine_similarity(a, b):
     a = np.array(a)
@@ -337,6 +368,7 @@ def search_endpoint(
     return {
         "query": q,
         "answer": answer,
+        "ai_enabled": client is not None,
         "results": results
     }
 
@@ -344,3 +376,7 @@ def search_endpoint(
 def index():
     with open("index.html") as f:
         return f.read()
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="127.0.0.1", port=8000)
