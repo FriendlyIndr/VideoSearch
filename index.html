@@ -365,6 +365,32 @@
             }
         }
 
+        async function saveApiKey() {
+            const apiKey = document.getElementById('groqKey').value;
+
+            if (!apiKey) {
+                document.getElementById("apiStatus").textContent = "Please enter a valid API key.";
+                return;
+            }
+            
+            try {
+                const res = await fetch("/settings/groq", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ api_key: apiKey })
+                });
+
+                const data = await res.json();
+
+                document.getElementById("apiStatus").textContent = data.message;   
+            } catch (error) {
+                document.getElementById("apiStatus").textContent =
+                   "Unable to connect to server."
+            }
+        }
+
         function autoResize(textarea) {
             textarea.style.height = 'auto';
             textarea.style.height = textarea.scrollHeight + 'px';
@@ -375,6 +401,46 @@
         const resultsEl = document.getElementById("results");
         const searchBtn = document.getElementById("searchBtn");
         const answerContainer = document.getElementById("answer-container");
+
+        function toggleExpandAiConf(id) {
+            const section = document.getElementById(id);
+            section.classList.toggle("show");
+        }
+
+        function renderAnswer(answer) {
+            const answerText = answer
+                ? escapeHtml(answer)
+                : "AI answers unavailable. Showing semantic search results only.";
+
+
+            answerContainer.innerHTML = `
+                <div class="answer-card">
+                    <div class="answer-title">AI Answer</div>
+                    <div class="answer-text">${answerText}</div>
+                    
+                    <button
+                        class="expand-btn"
+                        onclick="toggleExpandAiConf('ai-config')"
+                    >
+                        Configure AI API &#9662;
+                    </button>
+                    <div id="ai-config" class="expand-section">
+                        <h3>AI Configuration</h3>
+
+                        <input
+                            type="password"
+                            id="groqKey"
+                            placeholder="Enter your Groq API key"
+                            class="exp-box"
+                        >
+
+                        <button onclick="saveApiKey()">Save API Key</button>
+
+                        <p id="apiStatus"></p>
+                    </div>
+                </div>
+            `
+        }
     
         queryInput.addEventListener("keydown", e => {
             if (e.key === "Enter") doSearch();
@@ -397,18 +463,7 @@
         
                 const { results, answer } = data;
 
-                if (answer) {
-                    answerContainer.innerHTML = `
-                        <div class="answer-card">
-                            <div class="answer-title">AI Answer</div>
-                            <div class="answer-text">
-                                ${escapeHtml(answer)}
-                            </div>
-                        </div>
-                    `;
-                } else {
-                    answerContainer.innerHTML = "";
-                }
+                renderAnswer(answer);
                 
                 statusEl.textContent = results.length
                 ? `${results.length} result${results.length !== 1 ? "s" : ""} for "${q}"`

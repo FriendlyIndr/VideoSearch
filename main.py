@@ -11,7 +11,7 @@ import json
 from pydantic import BaseModel
 from urllib.parse import urlparse, parse_qs
 import uuid
-from groq import Groq
+from groq import Groq, AuthenticationError, APIError
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
@@ -61,27 +61,37 @@ QUESTION:
 ANSWER:
         """
 
-    completion = client.chat.completions.create(
-        model="llama-3.1-8b-instant",
-        messages=[
-            {
-                "role": "system",
-                "content": (
-                    "You answer questions from retrieved YouTube knowledge."
-                    "Always respond in Roman script only. "
-                    "Never use Devanagari characters."
-                )
-            },
-            {
-                "role": "user",
-                "content": prompt
-            }
-        ],
-        temperature=0.2,
-        max_tokens=500,
-    )
+    try:
+        completion = client.chat.completions.create(
+            model="openai/gpt-oss-20b",
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You answer questions from retrieved YouTube knowledge."
+                        "Always respond in Roman script only. "
+                        "Never use Devanagari characters."
+                    )
+                },
+                {
+                    "role": "user",
+                    "content": prompt
+                }
+            ],
+            temperature=0.2,
+            max_tokens=500,
+        )
 
-    return completion.choices[0].message.content
+        return completion.choices[0].message.content
+    
+    except AuthenticationError:
+        print("Invalid Groq API key.")
+        return None
+
+    except APIError as e:
+        print(f"Groq API error: {e}")
+        return None
+
 
 print("Starting app...")
 from scripts.add_video import get_title
@@ -189,6 +199,15 @@ def extract_video_id(url: str):
             return parsed_url.path.split("/shorts/")[1]
     
     return None
+
+class APIKeyRequest(BaseModel):
+    api_key: str
+
+@app.post("/settings/groq")
+def configure_groq(request: APIKeyRequest):
+    global client
+    client = Groq(api_key=request.api_key)
+    return {"message": "Groq API key configured successfully."}
 
 @app.post("/ingest")
 def ingest_endpoint(body: IngestRequest):
