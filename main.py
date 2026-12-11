@@ -12,6 +12,8 @@ from pydantic import BaseModel
 from urllib.parse import urlparse, parse_qs
 import uuid
 from groq import Groq, AuthenticationError, APIError
+from services.search_service import cosine_similarity, keyword_score, search
+from repositories.video_repository import load_videos, save_videos
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
@@ -110,80 +112,7 @@ app.add_middleware(
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-from pathlib import Path
-
-BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
-
-
-
-VIDEOS_JSON = DATA_DIR / "videos.json"
-EMBEDDINGS_PKL = DATA_DIR / "video_embeddings.pkl"
-
-def initialize_data():
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-
-    if not VIDEOS_JSON.exists():
-        VIDEOS_JSON.write_text("[]", encoding="utf-8")
-
-    if not EMBEDDINGS_PKL.exists() or EMBEDDINGS_PKL.stat().st_size == 0:
-        with open(EMBEDDINGS_PKL, "wb") as f:
-            pickle.dump([], f)
-
-def load_videos():
-    initialize_data()
-    
-    with open(EMBEDDINGS_PKL, "rb") as f:
-        return pickle.load(f)
-
 videos = load_videos()
-
-def cosine_similarity(a, b):
-    a = np.array(a)
-    b = np.array(b)
-    return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
-
-def keyword_score(query, text):
-    query_words = set(query.lower().split())
-    text_words = set(text.lower().split())
-
-    overlap = query_words.intersection(text_words)
-    return len(overlap) / len(query_words) # simple ratio
-
-def search(query: str, top_k: int = 5):
-    query_embedding = embeddings.get_embedding(query)
-
-    results = []
-    for video in videos:
-        # Search transcript chunks
-        for chunk in video.get("chunks", []):
-            score = cosine_similarity(query_embedding, chunk["embedding"])
-            results.append({
-                "score": score, 
-                "video_id": video["video_id"],
-                "text": chunk["text"],
-                "type": "transcript",
-                "url": f"https://www.youtube.com/watch?v={video['video_id']}",
-            })
-
-        # Search explanations
-        for exp in video.get("explanations", []):
-            semantic_score = cosine_similarity(query_embedding, exp["embedding"])
-            keyword_boost = keyword_score(query, exp["text"])
-
-            final_score = semantic_score + 0.3 * keyword_boost # tune 0.3
-
-            results.append({
-                "score": final_score,
-                "video_id": video["video_id"],
-                "text": exp["text"],
-                "type": "explanation",
-                "url": f"https://www.youtube.com/watch?v={video['video_id']}",
-            })
-
-    results = sorted(results, key=lambda x: x["score"], reverse=True)
-
-    return results[:top_k]
 
 class IngestRequest(BaseModel):
     url: str
@@ -255,8 +184,7 @@ def ingest_endpoint(body: IngestRequest):
         f.seek(0)
         json.dump(existing, f, indent=2, ensure_ascii=False)
 
-    with open("data/video_embeddings.pkl", "wb") as f:
-        pickle.dump(videos, f)
+    save_videos(videos)
 
     return {
         "video_id": video_id,
@@ -294,8 +222,7 @@ def add_explanation(body: AddExplanationRequest):
     })
 
     #Persist the explanation
-    with open("data/video_embeddings.pkl", "wb") as f:
-        pickle.dump(videos, f)
+    save_videos(videos)
 
     return {
         "message": "Explanation added successfully",
@@ -319,8 +246,7 @@ def edit_explanation(body: EditExplanationRequest):
             exp["text"] = body.new_text
             exp["embedding"] = embeddings.get_embedding(body.new_text).tolist()
 
-            with open("data/video_embeddings.pkl", "wb") as f:
-                pickle.dump(videos, f)
+            save_videos(videos)  # Persist the updated data
 
             return {"message": "Explanation updated"}
         
@@ -356,8 +282,7 @@ def delete_explanation(body: DeleteExplanationRequest):
     deleted_explanation = explanations.pop(explanation_index)
 
     # Persist updated data
-    with open("data/video_embeddings.pkl", "wb") as f:
-        pickle.dump(videos, f)
+    save_videos(videos)
 
     return {
         "message": "Explanation deleted successfully",

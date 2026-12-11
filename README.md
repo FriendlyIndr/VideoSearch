@@ -41,6 +41,11 @@ Its complexity was O(n) for every search.
 
 How am I going to migrate the embeddings from the Pickle file (video_embeddigns.pkl) to FAISS?
 
+## Project Structure
+
+- Services: Contain business logic and algorithms.
+- Repositories: The data interaction layer.
+
 ## Tech Stack:
 
 - Backend: FastAPI
